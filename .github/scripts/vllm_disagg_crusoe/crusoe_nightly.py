@@ -345,7 +345,10 @@ def main():
     commands = {n: available.get((CASES[n]["model"], CASES[n]["topology"])) for n in names}
     say(f"AITER {sha[:10]} {commits[SRC][1]}; images {images[0]} {images[1]} (vLLM nightly {images[2]});"
         f" cases {','.join(names)}")
-    results = [{"case": n, "verdict": "FAIL", "note": "no such vllm-router MoRIIO case in pipeline-disagg.yaml"}
+    def named(n, **result):
+        return {"case": n, "model": CASES[n]["model"], "topology": CASES[n]["topology"], **result}
+
+    results = [named(n, verdict="FAIL", note="no such vllm-router MoRIIO case in pipeline-disagg.yaml")
                for n in names if not commands[n]]
     names = [n for n in names if commands[n]]
     if args.dry_run:
@@ -358,20 +361,20 @@ def main():
     overlay, build_note = build_overlay(sha, images[0])
     if not overlay:
         say(f"ERROR: {build_note}")
-        results += [{"case": n, "verdict": "NOT RUN", "note": build_note} for n in names]
+        results += [named(n, verdict="NOT RUN", note=build_note) for n in names]
         names = []
     for n in names:
         case = CASES[n]
         if not wait_for_room(case["nodes"]):
-            results.append({"case": n, "verdict": "NOT RUN", "note": "no room in the node budget"})
+            results.append(named(n, verdict="NOT RUN", note="no room in the node budget"))
         else:
             job, err = submit(n, case, commands[n], overlay, images, tag)
             if not job:
-                results.append({"case": n, "verdict": "FAIL", "note": f"submit failed: {err}"})
+                results.append(named(n, verdict="FAIL", note=f"submit failed: {err}"))
             else:
                 say(f"SUBMIT {n} job={job}")
                 finished = wait_for_job(job, JOB_TIMEOUT_S)
-                result = {"case": n, **collect(job)}
+                result = named(n, **collect(job))
                 if not finished:
                     result["note"] = f"cancelled after {JOB_TIMEOUT_S // 3600} h"
                 results.append(result)

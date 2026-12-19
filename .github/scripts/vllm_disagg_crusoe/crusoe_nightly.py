@@ -272,7 +272,8 @@ def collect(job):
     scores = {k: float(v) for k, v in re.findall(r'MX_SCORE "([^"]+)": ([0-9.]+)', out)}
     if scores:
         result["scores"] = scores
-    v = re.search(r"MX_VERDICT \[vllm_disagg\] (PASS|FAIL): (.*)", out)
+    # Each node's lines carry its rank first, e.g. "[0] [vllm_disagg] PASS: ...".
+    v = re.search(r"MX_VERDICT .*?\[vllm_disagg\] (PASS|FAIL): (.*)", out)
     if not v:
         result.update(verdict="FAIL", note=f"no gsm8k verdict; scheduler state {result['state']} {result['exit_code']}")
         return result
